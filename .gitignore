@@ -1,0 +1,16 @@
+# macOS metadata
+.DS_Store
+
+# Compiled Go executables
+/client/client
+/server/server
+*.exe
+*.test
+
+# Go coverage and profiling
+coverage.out
+*.prof
+
+# Editor and temporary files
+*.swp
+*~

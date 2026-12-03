@@ -58,3 +58,20 @@ go test -race ./... -count=1
 Experimental implementation for interoperability testing.
 
 This project does not claim full conformance with the Retry-over-IPv6 Internet-Draft.
+
+
+## Network Behavior
+
+The experimental client uses separate IPv4-only (`tcp4`) and
+IPv6-only (`tcp6`) HTTP transports.
+
+Environment-configured HTTP proxies are disabled to ensure
+that test requests connect directly to the destination.
+
+The client currently uses:
+
+- A 5-second connection timeout.
+- A 10-second overall HTTP request timeout.
+
+These settings support controlled address-family testing
+and are not intended as general-purpose HTTP client defaults.

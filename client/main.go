@@ -58,6 +58,10 @@ func newClient(network string) *http.Client {
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 
+	// Connect directly to the target for address-family testing.
+	// Do not allow environment proxies to alter the network path.
+	transport.Proxy = nil
+
 	transport.DialContext = func(
 		ctx context.Context,
 		_ string,

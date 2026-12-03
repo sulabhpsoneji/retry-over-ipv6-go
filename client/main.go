@@ -77,6 +77,12 @@ func newClient(network string) *http.Client {
 	return &http.Client{
 		Transport: transport,
 		Timeout:   10 * time.Second,
+
+		// Preserve the original HTTP response.
+		// Redirects are not followed automatically.
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
 	}
 }
 

@@ -257,3 +257,48 @@ func TestParseRecoveryToken(t *testing.T) {
 		})
 	}
 }
+
+func TestClientDoesNotFollowRedirect(t *testing.T) {
+	redirected := false
+
+	server := httptest.NewServer(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/redirected" {
+				redirected = true
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+
+			http.Redirect(
+				w,
+				r,
+				"/redirected",
+				http.StatusFound,
+			)
+		},
+	))
+	defer server.Close()
+
+	client := newClient("tcp4")
+
+	resp, _, _, err := doRequest(
+		client,
+		server.URL,
+		false,
+		"",
+	)
+	if err != nil {
+		t.Fatalf("request failed: %v", err)
+	}
+
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf(
+			"status = %d, want 302",
+			resp.StatusCode,
+		)
+	}
+
+	if redirected {
+		t.Fatal("client unexpectedly followed the redirect")
+	}
+}

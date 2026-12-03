@@ -650,6 +650,10 @@ func main() {
 		"",
 	)
 
+	// The IPv4 response body has already been consumed and closed.
+	// Discard idle IPv4 connections before considering an IPv6 retry.
+	ipv4Client.CloseIdleConnections()
+
 	if err != nil {
 		fmt.Println()
 

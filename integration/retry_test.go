@@ -39,17 +39,50 @@ func runDualStackScenario(
 	var ipv4RequestCount atomic.Int32
 	var ipv6RequestCount atomic.Int32
 
+	var ipv4ConnectionsOpened atomic.Int32
+	var ipv4ConnectionsClosed atomic.Int32
+
+	var ipv4ConnectionsClosedAtRetry atomic.Int32
+
+	var clientClosedAtRetry atomic.Bool
+
+	var clientIPv4RemoteAddr atomic.Value
+	clientIPv4RemoteAddr.Store("")
+
+	var clientIPv4ConnectionClosed atomic.Bool
+
 	// Record the recovery header received by the IPv6 server.
 	var recoveryHeader atomic.Value
 	recoveryHeader.Store("")
 
-	// IPv4 returns the Retry-over-IPv6 signal and a quoted token.
 	ipv4Server := &http.Server{
+		ConnState: func(conn net.Conn, state http.ConnState) {
+			switch state {
+			case http.StateNew:
+				ipv4ConnectionsOpened.Add(1)
+
+			case http.StateClosed:
+				ipv4ConnectionsClosed.Add(1)
+
+				clientAddr := clientIPv4RemoteAddr.Load().(string)
+
+				if clientAddr != "" && conn.RemoteAddr().String() == clientAddr {
+					clientIPv4ConnectionClosed.Store(true)
+				}
+			}
+		},
+
 		Handler: http.HandlerFunc(func(
 			w http.ResponseWriter,
 			r *http.Request,
 		) {
-			ipv4RequestCount.Add(1)
+			requestNumber := ipv4RequestCount.Add(1)
+
+			// The first request is our connectivity check.
+			// The second request comes from the actual Go client.
+			if requestNumber == 2 {
+				clientIPv4RemoteAddr.Store(r.RemoteAddr)
+			}
 
 			w.Header().Set("Retry-Over-IPv6", "?1")
 			w.Header().Set(
@@ -74,6 +107,8 @@ func runDualStackScenario(
 			recoveryHeader.Store(header)
 
 			if header != "" {
+				ipv4ConnectionsClosedAtRetry.Store(ipv4ConnectionsClosed.Load())
+				clientClosedAtRetry.Store(clientIPv4ConnectionClosed.Load())
 				w.WriteHeader(ipv6RecoveryStatus)
 				fmt.Fprintf(
 					w,
@@ -315,6 +350,24 @@ func runDualStackScenario(
 	t.Log(
 		"Verified exactly one IPv4 request from the real client",
 	)
+
+	t.Logf(
+		"IPv4 TCP connections: opened=%d, closed=%d, closed_at_ipv6_retry=%d",
+		ipv4ConnectionsOpened.Load(),
+		ipv4ConnectionsClosed.Load(),
+		ipv4ConnectionsClosedAtRetry.Load(),
+	)
+
+	t.Logf(
+		"Actual client IPv4 TCP remote address: %s",
+		clientIPv4RemoteAddr.Load().(string),
+	)
+
+	t.Logf(
+		"Actual client IPv4 connection closed at IPv6 retry: %t",
+		clientClosedAtRetry.Load(),
+	)
+
 }
 
 // -----------------------------------------------------------

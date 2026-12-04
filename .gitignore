@@ -14,3 +14,9 @@ coverage.out
 # Editor and temporary files
 *.swp
 *~
+
+# Local interoperability experiment results
+/experiments/results/
+
+# Raw pre-drill baseline captures
+/baseline-*.txt
